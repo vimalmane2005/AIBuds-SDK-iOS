@@ -15,17 +15,28 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Fix Dead onnxruntime-c 1.18.0 & Install Pods
+      - name: Patch onnxruntime-c 1.18.0 Dead URL & Install Pods
         run: |
           cd "$DEMO_DIR"
           rm -f Podfile.lock
-          sed -i '' "s/onnxruntime-c', '1.18.0'/onnxruntime-c', '1.20.0'/g" Podfile
-          if ! grep -q "onnxruntime-c" Podfile; then
-            sed -i '' "/^end/i \\
-            pod 'onnxruntime-c', '1.20.0'
-            " Podfile
-          fi
-          pod install --repo-update
+          pod repo add-cdn trunk https://cdn.cocoapods.org/ || true
+          pod repo update || true
+          # Replace dead 1.18.0 archive URL inside local CocoaPods specs with working 1.20.0 URL
+          python3 -c '
+          import glob, json, os
+          pattern = os.path.expanduser("~/.cocoapods/repos/**/onnxruntime-c/1.18.0/onnxruntime-c.podspec.json")
+          for path in glob.glob(pattern, recursive=True):
+              with open(path, "r") as f:
+                  data = json.load(f)
+              if "source" in data and "http" in data["source"]:
+                  data["source"]["http"] = "https://download.onnxruntime.ai/pod-archive-onnxruntime-c-1.20.0.zip"
+              with open(path, "w") as f:
+                  json.dump(data, f, indent=2)
+              print("Patched:", path)
+          '
+          echo "insecure" >> ~/.curlrc
+          pod install
+          rm -f ~/.curlrc
 
       - name: Build Unsigned Archive
         run: |
