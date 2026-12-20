@@ -15,12 +15,17 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Install CocoaPods Dependencies
+      - name: Fix Dead onnxruntime-c 1.18.0 & Install Pods
         run: |
           cd "$DEMO_DIR"
-          echo "insecure" >> ~/.curlrc
+          rm -f Podfile.lock
+          sed -i '' "s/onnxruntime-c', '1.18.0'/onnxruntime-c', '1.20.0'/g" Podfile
+          if ! grep -q "onnxruntime-c" Podfile; then
+            sed -i '' "/^end/i \\
+            pod 'onnxruntime-c', '1.20.0'
+            " Podfile
+          fi
           pod install --repo-update
-          rm -f ~/.curlrc
 
       - name: Build Unsigned Archive
         run: |
