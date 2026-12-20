@@ -1,0 +1,48 @@
+name: Build Unsigned AIBuds IPA
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+
+    env:
+      DEMO_DIR: "AIBudsSDK-Demo"
+      SCHEME_NAME: "AIBudsSDK-Demo"
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Install CocoaPods Dependencies
+        run: |
+          cd "$DEMO_DIR"
+          pod install --repo-update
+
+      - name: Build Unsigned Archive
+        run: |
+          cd "$DEMO_DIR"
+          WORKSPACE=$(ls -d *.xcworkspace | head -n 1)
+          xcodebuild build \
+            -workspace "$WORKSPACE" \
+            -scheme "$SCHEME_NAME" \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Package Unsigned IPA
+        run: |
+          mkdir -p Payload
+          APP_PATH=$(find "$DEMO_DIR/build/Build/Products/Release-iphoneos" -name "*.app" -maxdepth 1 | head -n 1)
+          cp -r "$APP_PATH" Payload/
+          zip -r AIBudsCustom.ipa Payload
+
+      - name: Upload IPA Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AIBudsCustom-IPA
+          path: AIBudsCustom.ipa
